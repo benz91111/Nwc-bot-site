@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Web Panel</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f0f23;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 40px 20px;
+        }
+        .container { width: 100%; max-width: 600px; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { font-size: 32px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .header p { color: #888; font-size: 14px; }
+        .status-bar {
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            margin-bottom: 20px; padding: 10px 16px; border-radius: 10px;
+            font-size: 13px; font-weight: 500; transition: all 0.3s;
+        }
+        .status-bar.connected { background: #22c55e20; color: #22c55e; border: 1px solid #22c55e; }
+        .status-bar.disconnected { background: #ef444420; color: #ef4444; border: 1px solid #ef4444; }
+        .status-bar.connecting { background: #f59e0b20; color: #f59e0b; border: 1px solid #f59e0b; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; animation: pulse 2s infinite; }
+        .status-bar.connected .status-dot { background: #22c55e; }
+        .status-bar.disconnected .status-dot { background: #ef4444; animation: none; }
+        .status-bar.connecting .status-dot { background: #f59e0b; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+        .card { background: #1a1a2e; border-radius: 16px; padding: 24px; margin-bottom: 16px; border: 1px solid #2a2a4a; }
+        .card-title { font-size: 13px; font-weight: 600; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        .input-group input {
+            flex: 1; padding: 12px 16px; border-radius: 10px; border: 1px solid #3a3a5a;
+            background: #0f0f23; color: #fff; font-size: 14px; outline: none; font-family: inherit;
+        }
+        .input-group input:focus { border-color: #5865f2; }
+        .input-group input::placeholder { color: #555; }
+        .btn {
+            padding: 12px 20px; border-radius: 10px; border: none; font-size: 14px;
+            font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: inherit;
+        }
+        .btn-primary { background: #5865f2; color: #fff; }
+        .btn-primary:hover { background: #4752c4; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-secondary { background: #2a2a4a; color: #aaa; }
+        .btn-secondary:hover { background: #3a3a5a; color: #fff; }
+        .hint { color: #666; font-size: 12px; margin-top: 6px; }
+        .select-group { display: flex; gap: 10px; margin-bottom: 16px; }
+        .select-group select {
+            flex: 1; padding: 12px 16px; border-radius: 10px; border: 1px solid #3a3a5a;
+            background: #0f0f23; color: #fff; font-size: 14px; outline: none;
+            font-family: inherit; cursor: pointer;
+        }
+        .select-group select:focus { border-color: #5865f2; }
+        .select-group select:disabled { opacity: 0.5; cursor: not-allowed; }
+        .select-group select option { background: #1a1a2e; color: #fff; }
+        .message-area { position: relative; }
+        .message-input {
+            width: 100%; padding: 14px 16px; padding-right: 50px; border-radius: 12px;
+            border: 1px solid #3a3a5a; background: #0f0f23; color: #fff; font-size: 15px;
+            outline: none; font-family: inherit; resize: none; min-height: 52px;
+            max-height: 200px; line-height: 1.5;
+        }
+        .message-input:focus { border-color: #5865f2; }
+        .message-input::placeholder { color: #555; }
+        .message-input:disabled { opacity: 0.5; cursor: not-allowed; }
+        .send-btn {
+            position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px;
+            border-radius: 50%; border: none; background: #5865f2; color: #fff;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+        }
+        .send-btn:hover { background: #4752c4; }
+        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .send-btn svg { width: 18px; height: 18px; }
+        .info-text { color: #666; font-size: 12px; margin-top: 8px; text-align: center; }
+        .history { margin-top: 20px; }
+        .history-title { font-size: 13px; font-weight: 600; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+        .history-item {
+            padding: 12px 16px; margin-bottom: 8px; background: #0f0f23;
+            border-radius: 10px; border-left: 3px solid #22c55e; animation: slideIn 0.3s ease;
+        }
+        .history-item.error { border-left-color: #ef4444; }
+        @keyframes slideIn { from { opacity:0; transform:translateX(-10px) } to { opacity:1; transform:translateX(0) } }
+        .history-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .history-time { color: #666; font-size: 12px; }
+        .history-channel { color: #5865f2; font-size: 12px; font-weight: 500; }
+        .history-text { color: #ccc; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+        @media (max-width: 480px) {
+            body { padding: 20px 12px; }
+            .header h1 { font-size: 24px; }
+            .card { padding: 16px; }
+            .select-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📨 Discord Web Panel</h1>
+            <p>Manda mensagem nos canais do Discord pelo navegador</p>
+        </div>
+
+        <div id="statusBar" class="status-bar disconnected">
+            <div class="status-dot"></div>
+            <span id="statusText">Desconectado</span>
+        </div>
+
+        <!-- Configuração API -->
+        <div class="card">
+            <div class="card-title">🔗 URL do Bot</div>
+            <div class="input-group">
+                <input type="text" id="apiUrl" placeholder="https://nwc-production-8c09.up.railway.app" value="https://nwc-production-8c09.up.railway.app">
+                <button class="btn btn-primary" id="connectBtn" onclick="connect()">Conectar</button>
+            </div>
+            <p class="hint">Coloque a URL do Railway do bot. A URL já está preenchida!</p>
+        </div>
+
+        <!-- Seleção de Canal -->
+        <div class="card">
+            <div class="card-title">📋 Selecionar Canal</div>
+            <div class="select-group">
+                <select id="guildSelect" disabled onchange="onGuildChange()">
+                    <option value="">Carregando servidores...</option>
+                </select>
+                <select id="channelSelect" disabled>
+                    <option value="">Selecione um servidor primeiro</option>
+                </select>
+            </div>
+            <button class="btn btn-secondary" id="refreshBtn" onclick="loadGuilds()" disabled>
+                🔄 Atualizar Canais
+            </button>
+        </div>
+
+        <!-- Mensagem -->
+        <div class="card">
+            <div class="card-title">💬 Mensagem</div>
+            <div class="message-area">
+                <textarea class="message-input" id="messageInput" placeholder="Digite sua mensagem... (Shift+Enter para quebrar linha, Enter para enviar)" disabled onkeydown="handleKeyDown(event)" oninput="autoResize(this)" rows="1"></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </button>
+            </div>
+            <p class="info-text">Enter para enviar · Shift+Enter para nova linha</p>
+        </div>
+
+        <!-- Histórico -->
+        <div class="history" id="historySection" style="display: none;">
+            <div class="history-title">📜 Histórico</div>
+            <div id="historyList"></div>
+        </div>
+    </div>
+
+    <script>
+        // ===================== CONFIG =====================
+        const DEFAULT_API_URL = 'https://nwc-production-8c09.up.railway.app';
+
+        let apiUrl = DEFAULT_API_URL;
+        let guildsData = [];
+        let history = [];
+
+        // ===================== DOM ELEMENTS =====================
+        const statusBar = document.getElementById('statusBar');
+        const statusText = document.getElementById('statusText');
+        const apiUrlInput = document.getElementById('apiUrl');
+        const connectBtn = document.getElementById('connectBtn');
+        const guildSelect = document.getElementById('guildSelect');
+        const channelSelect = document.getElementById('channelSelect');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const historySection = document.getElementById('historySection');
+        const historyList = document.getElementById('historyList');
+
+        // Carrega URL salvo
+        const savedUrl = localStorage.getItem('discord_api_url');
+        if (savedUrl) {
+            apiUrl = savedUrl;
+            apiUrlInput.value = savedUrl;
+        }
+
+        // ===================== STATUS =====================
+        function setStatus(type, text) {
+            statusBar.className = 'status-bar ' + type;
+            statusText.textContent = text;
+        }
+
+        // ===================== CONNECT =====================
+        async function connect() {
+            apiUrl = apiUrlInput.value.trim() || DEFAULT_API_URL;
+            localStorage.setItem('discord_api_url', apiUrl);
+
+            setStatus('connecting', 'Conectando...');
+            connectBtn.disabled = true;
+            connectBtn.textContent = 'Conectando...';
+
+            try {
+                await loadGuilds();
+                setStatus('connected', 'Conectado ao bot');
+                connectBtn.disabled = false;
+                connectBtn.textContent = 'Desconectar';
+                connectBtn.onclick = disconnect;
+                refreshBtn.disabled = false;
+                messageInput.disabled = false;
+                sendBtn.disabled = false;
+            } catch (err) {
+                setStatus('disconnected', 'Erro: ' + err.message);
+                connectBtn.disabled = false;
+                connectBtn.textContent = 'Conectar';
+                connectBtn.onclick = connect;
+            }
+        }
+
+        function disconnect() {
+            setStatus('disconnected', 'Desconectado');
+            connectBtn.textContent = 'Conectar';
+            connectBtn.onclick = connect;
+            guildSelect.disabled = true;
+            channelSelect.disabled = true;
+            refreshBtn.disabled = true;
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+            guildSelect.innerHTML = '<option value="">Selecione um servidor</option>';
+            channelSelect.innerHTML = '<option value="">Selecione um servidor primeiro</option>';
+        }
+
+        // ===================== LOAD GUILDS =====================
+        async function loadGuilds() {
+            guildSelect.innerHTML = '<option value="">Carregando...</option>';
+            guildSelect.disabled = true;
+            channelSelect.disabled = true;
+
+            const res = await fetch(apiUrl + '/api/guilds');
+            if (!res.ok) throw new Error('Falha ao carregar servidores');
+
+            const data = await res.json();
+            guildsData = data.guilds || [];
+
+            guildSelect.innerHTML = '<option value="">Selecione um servidor</option>';
+            if (guildsData.length === 0) {
+                guildSelect.innerHTML = '<option value="">Nenhum servidor</option>';
+                return;
+            }
+
+            guildsData.forEach(guild => {
+                const opt = document.createElement('option');
+                opt.value = guild.id;
+                opt.textContent = guild.name;
+                guildSelect.appendChild(opt);
+            });
+
+            guildSelect.disabled = false;
+        }
+
+        function onGuildChange() {
+            const guildId = guildSelect.value;
+            channelSelect.innerHTML = '<option value="">Selecione um canal</option>';
+
+            if (!guildId) {
+                channelSelect.disabled = true;
+                return;
+            }
+
+            const guild = guildsData.find(g => g.id === guildId);
+            if (guild && guild.channels) {
+                guild.channels.forEach(ch => {
+                    const opt = document.createElement('option');
+                    opt.value = ch.id;
+                    opt.textContent = '#' + ch.name;
+                    channelSelect.appendChild(opt);
+                });
+                channelSelect.disabled = false;
+            }
+        }
+
+        // ===================== SEND MESSAGE =====================
+        async function sendMessage() {
+            const channelId = channelSelect.value;
+            const text = messageInput.value.trim();
+            const channelName = channelSelect.options[channelSelect.selectedIndex]?.textContent || '#canal';
+
+            if (!channelId) { addToHistory('Selecione um canal primeiro!', false, channelName); return; }
+            if (!text) { addToHistory('Digite uma mensagem!', false, channelName); return; }
+
+            sendBtn.disabled = true;
+
+            try {
+                const res = await fetch(apiUrl + '/api/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ channel_id: channelId, message: text })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    addToHistory(text, true, channelName);
+                    messageInput.value = '';
+                    autoResize(messageInput);
+                    messageInput.focus();
+                } else {
+                    addToHistory(data.error || 'Erro ao enviar', false, channelName);
+                }
+            } catch (err) {
+                addToHistory('Erro de conexão: ' + err.message, false, channelName);
+            } finally {
+                sendBtn.disabled = false;
+            }
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+        }
+
+        // ===================== HISTORY =====================
+        function addToHistory(text, success, channel) {
+            const now = new Date();
+            const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            history.unshift({ text, time, success, channel });
+            if (history.length > 50) history.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (history.length === 0) { historySection.style.display = 'none'; return; }
+            historySection.style.display = 'block';
+            historyList.innerHTML = '';
+            history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item' + (item.success ? '' : ' error');
+                div.innerHTML = `<div class="history-meta"><span class="history-time">${item.time}</span><span class="history-channel">${escapeHtml(item.channel)}</span></div><div class="history-text">${escapeHtml(item.text)}</div>`;
+                historyList.appendChild(div);
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ===================== INIT =====================
+        // Auto-connect se tiver URL salvo
+        if (savedUrl) {
+            connect();
+        }
+    </script>
+</body>
+</html>
